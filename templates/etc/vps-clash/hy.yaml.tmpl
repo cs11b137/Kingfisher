@@ -1,0 +1,22 @@
+{
+  "auth": {
+    "password": "{{BASE_HY_PASS}}",
+    "type": "password"
+  },
+  "listen": "{{VPS_IP}}:443",
+  "outbounds": [
+    {
+      "direct": {
+        "bindIPv4": "{{VPS_IP}}",
+        "mode": "4"
+      },
+      "name": "ipv4",
+      "type": "direct"
+    }
+  ],
+  "tls": {
+    "cert": "/run/credentials/vps-clash-hy.service/cert",
+    "key": "/run/credentials/vps-clash-hy.service/key",
+    "sniGuard": "disable"
+  }
+}

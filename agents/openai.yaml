@@ -1,0 +1,4 @@
+interface:
+  display_name: "Kingfisher"
+  short_description: "构建住宅主备或直出环境，管理 Kingfisher 授权、桌面与 CageDesk"
+  default_prompt: "用 $kingfisher 只读检查当前安装和指定的 Kingfisher 环境，列出实测结果与待核验项。"

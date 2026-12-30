@@ -1,0 +1,22 @@
+def revoke(ident):
+    if not re.fullmatch('[a-f0-9]{24}',ident):sys.exit('无效编号')
+    if call('revoke',ident)!='OK':sys.exit('撤销失败')
+    print('已动态撤销新连接权限，持久化已核验。实例 '+ident)
+if __name__=='__main__':
+    a=sys.argv[1:]
+    if not a:
+        print('1 授权或补发   2 查看已授权实例   3 撤销实例')
+        opt=input('回车默认授权 > ').strip()
+        if opt=='2':a=['list']
+        elif opt=='3':
+            ident=input('输入要撤销的 24 位编号 > ').strip()
+            if input('确认撤销 '+ident+' ？输入 YES > ')!='YES':sys.exit()
+            a=['revoke',ident]
+        else:
+            path=subprocess.check_output(['osascript','-e','POSIX path of (choose file with prompt "选择目标电脑生成的 .request 申请文件")'],text=True).strip()
+            if input('请核对目标电脑显示的编号 '+P(path).stem+'，一致请按回车，不一致输入 n > ').strip():sys.exit()
+            a=['grant',path]
+    if a[0]=='list':print(call('list').replace(' ','\n') or '无新增实例')
+    elif a[0]=='revoke':revoke(a[1])
+    elif len(a)==2 and a[0]=='grant':grant(a[1])
+    else:sys.exit('Expected grant FILE, list or revoke ID')

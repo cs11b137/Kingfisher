@@ -1,0 +1,26 @@
+services:
+  net:
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    environment:
+      GC_HOSTRUN: "1"
+  desktop:
+    labels:
+      io.goldcage.projects: "v2"
+      io.goldcage.workspace: "${GC_WORKSPACE:?}"
+      io.goldcage.mode: "${GC_PROPAGATION:-rprivate}"
+    tmpfs: ["/run/gc-projects:uid=1000,gid=1000,mode=0700,noexec,nosuid,nodev,size=1m"]
+    volumes: !override
+      - ./session.sh:/kit/session.sh:ro
+      - ./verify.sh:/kit/verify.sh:ro
+      - ./proxy/resolv.conf:/etc/resolv.conf:ro
+      - web:/web:ro
+      - data:/config
+      - type: bind
+        source: "${GC_WORKSPACE:?}"
+        target: /workspace/code
+        bind:
+          create_host_path: false
+          propagation: "${GC_PROPAGATION:-rprivate}"
+      - ./check-hostrun.sh:/kit/check-hostrun.sh:ro
+      - ./desktop/root/opt/claude-vm-hostrun/templates/CLAUDE.md.tmpl:/opt/claude-vm-hostrun/templates/CLAUDE.md.tmpl:ro
+      - ./desktop/root/opt/claude-vm-hostrun/templates/SKILL.md.tmpl:/opt/claude-vm-hostrun/templates/SKILL.md.tmpl:ro

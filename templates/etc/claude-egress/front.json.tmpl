@@ -1,0 +1,103 @@
+{
+  "log": {
+    "access": "none",
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "listen": "{{VPS_IP}}",
+      "port": {{HOME_PORT}},
+      "protocol": "vless",
+      "settings": {
+        "clients": [
+          {
+            "id": "{{HOME_UUID}}",
+            "flow": "xtls-rprx-vision"
+          }
+        ],
+        "decryption": "none"
+      },
+      "streamSettings": {
+        "network": "raw",
+        "security": "reality",
+        "realitySettings": {
+          "target": "{{TARGET_IP}}:443",
+          "serverNames": [
+            "{{FRONT_SNI}}"
+          ],
+          "privateKey": "{{HOME_PRIVATE}}",
+          "shortIds": [
+            "{{HOME_SHORT}}"
+          ],
+          "limitFallbackUpload": {
+            "afterBytes": 65536,
+            "bytesPerSec": 8192,
+            "burstBytesPerSec": 16384
+          },
+          "limitFallbackDownload": {
+            "afterBytes": 65536,
+            "bytesPerSec": 8192,
+            "burstBytesPerSec": 16384
+          }
+        }
+      },
+      "tag": "gc-front"
+    },
+    {
+      "protocol": "socks",
+      "listen": "127.0.0.1",
+      "port": 19082,
+      "settings": {
+        "auth": "password",
+        "accounts": [
+          {
+            "user": "{{HY_USER}}",
+            "pass": "{{HY_PASS}}"
+          }
+        ],
+        "udp": false,
+        "ip": "127.0.0.1"
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "protocol": "socks",
+      "tag": "gate",
+      "settings": {
+        "servers": [
+          {
+            "address": "127.0.0.1",
+            "port": 19085,
+            "users": [
+              {
+                "user": "{{GATE_USER}}",
+                "pass": "{{GATE_PASS}}"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "protocol": "blackhole",
+      "tag": "deny"
+    }
+  ],
+  "routing": {
+    "rules": [
+      {
+        "type": "field",
+        "network": "udp",
+        "outboundTag": "deny"
+      }
+    ]
+  },
+  "api": {
+    "tag": "gc-api",
+    "listen": "127.0.0.1:19089",
+    "services": [
+      "HandlerService"
+    ]
+  }
+}

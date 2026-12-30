@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>CageDesk</string>
+<key>CFBundleIdentifier</key><string>local.cagedesk.client</string>
+<key>CFBundleExecutable</key><string>CageDesk</string>
+<key>CFBundleIconFile</key><string>CageDesk</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>10</string>
+<key>CFBundleShortVersionString</key><string>1.6.2</string>
+<key>CFBundleDevelopmentRegion</key><string>zh-Hans</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+</dict></plist>

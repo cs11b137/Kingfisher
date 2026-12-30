@@ -1,0 +1,16 @@
+server {
+    listen 8443 ssl;
+    server_name {{VPS_IP}};
+    ssl_certificate /etc/letsencrypt/live/{{VPS_IP}}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{VPS_IP}}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    access_log off;
+    error_log /dev/null;
+    location = /sub/{{SUB_TOKEN}}.yaml {
+        alias /var/lib/vps-clash/profile.yaml;
+        default_type text/yaml;
+        add_header Cache-Control "private, no-store";
+        add_header profile-update-interval 24;
+    }
+    location / { return 404; }
+}

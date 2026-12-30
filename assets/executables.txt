@@ -1,0 +1,14 @@
+Kingfisher/Start.command
+Kingfisher/Stop.command
+Kingfisher/bundle/desktop/root/custom-cont-init.d/10-identity
+Kingfisher/bundle/desktop/root/custom-cont-init.d/30-user-setup
+Kingfisher/bundle/desktop/root/custom-cont-init.d/40-notice
+Kingfisher/bundle/desktop/root/opt/claude-vm-hostrun/scripts/setup-host.sh
+Kingfisher/bundle/desktop/root/usr/local/bin/box-check
+Kingfisher/bundle/desktop/root/usr/local/bin/box-claude
+Kingfisher/bundle/desktop/root/usr/local/bin/box-hostrun-setup
+Kingfisher/bundle/desktop/root/usr/local/bin/box-launchers
+Kingfisher/bundle/desktop/root/usr/local/bin/box-update
+Kingfisher/bundle/desktop/root/usr/local/bin/box-wallpaper
+Kingfisher/bundle/desktop/root/usr/local/bin/desktop-resize-watch
+Kingfisher/bundle/desktop/root/usr/local/bin/hostrun

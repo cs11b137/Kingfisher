@@ -1,0 +1,94 @@
+# Executed via the pinned management SSH connection. Never restart a shared service.
+import base64,fcntl,hashlib,json,os,pathlib,re,subprocess as sp,sys,tempfile,uuid
+P=pathlib.Path
+os.umask(0o077)
+def require(ok,msg):
+    if not ok: sys.exit(msg)
+lock=open('/run/gc-direct-seat.lock','a')
+fcntl.flock(lock,fcntl.LOCK_EX)
+path=P('/etc/gc-direct/front.json')
+require(os.getuid()==0 and not path.is_symlink() and path==path.resolve(),'Unexpected server')
+raw=path.read_bytes()
+d=json.loads(raw)
+x='/opt/vps-clash/bin/xray'
+addr='127.0.0.1:19090'
+tag='gc-direct'
+require(d.get('api')==dict(tag='gc-api',listen=addr,services=['HandlerService']),'Dynamic API unavailable. No restart attempted.')
+i,=[o for o in d['inbounds'] if o.get('port')==@DIRECT_PORT@ and o['protocol']=='vless' and o.get('tag')==tag]
+require([o['protocol'] for o in d['outbounds']]==['freedom','blackhole'] and d['outbounds'][0]['sendThrough']=='@VPS_IP@','Unexpected egress')
+def cmd(*args):
+    return sp.check_output(args,timeout=10,stderr=sp.DEVNULL)
+def pid():
+    return cmd('systemctl','show','gc-direct','-p','MainPID','--value').strip()
+original=pid()
+require(original and original!=b'0','Xray unavailable')
+cmd('systemctl','is-active','--quiet','gc-direct-guard')
+rules=cmd('nft','list','table','inet','gc_direct')
+require(b'tcp dport 19090 meta skuid != 0 reject' in rules and b'tcp dport 19090 drop' in rules,'Local API guard unavailable')
+def api(method,*args):
+    return cmd(x,'api',method,'--server='+addr,*args)
+def live():
+    users=json.loads(api('inbounduser','-tag='+tag)).get('users',[])
+    return {u['email']:(u['account']['id'],u['account'].get('flow','')) for u in users if u.get('email')}
+def named(entries):
+    return {c['email']:(c['id'],c.get('flow','')) for c in entries if c.get('email')}
+clients=i['settings']['clients']
+before=named(clients)
+require(live()==before,'Live and saved users disagree. Inspect before changing access.')
+if action=='list':
+    print(' '.join(k[3:] for k in before if re.fullmatch('gc-[a-f0-9]{24}',k)))
+    sys.exit()
+require(re.fullmatch('[a-f0-9]{24}',ident),'Invalid device ID')
+name='gc-'+ident
+found=[c for c in clients if c.get('email')==name]
+require(len(found)<=1,'Duplicate seat')
+response='OK'
+if action=='grant':
+    cmd('systemctl','is-active','--quiet','gc-direct-check')
+    cmd('nft','get','element','inet','gc_direct','valid','{','@VPS_IP@','}')
+    pub=base64.b64decode(pubtext,validate=True)
+    require(hashlib.sha256(pub).hexdigest()[:24]==ident,'Fingerprint mismatch')
+    client=found[0] if found else dict(id=str(uuid.uuid4()),flow='xtls-rprx-vision',email=name)
+    sid=i['streamSettings']['realitySettings']['shortIds'][0]
+    payload=(ident+':'+client['id']+':'+sid).encode()
+    with tempfile.NamedTemporaryFile(dir='/run') as key:
+        key.write(pub);key.flush()
+        sealed=sp.check_output(['openssl','pkeyutl','-encrypt','-pubin','-keyform','DER','-inkey',key.name,'-pkeyopt','rsa_padding_mode:oaep','-pkeyopt','rsa_oaep_md:sha256'],input=payload)
+    response=base64.b64encode(sealed).decode()
+    if found:print(response);sys.exit()
+    clients.append(client)
+elif action=='revoke':
+    require(found,'Unknown device')
+    client=found[0]
+    clients.remove(client)
+    require(not any(u['email']==name for u in clients),'Duplicate seat')
+else:sys.exit('Invalid action')
+def change(add):
+    if not add:
+        api('rmu','-tag='+tag,name)
+        return
+    inbound=dict(protocol='vless',port=@DIRECT_PORT@,tag=tag,settings=dict(decryption='none',clients=[client]))
+    with tempfile.NamedTemporaryFile(dir='/run',suffix='.json') as one:
+        one.write(json.dumps(dict(inbounds=[inbound])).encode());one.flush()
+        api('adu',one.name)
+after=named(clients)
+with tempfile.TemporaryDirectory(dir=path.parent,prefix='.seat-') as folder:
+    tmp=P(folder)/'front.json'
+    with tmp.open('wb') as f:
+        f.write(json.dumps(d).encode());f.flush();os.fsync(f.fileno())
+    cmd(x,'run','-test','-c',str(tmp))
+    require(path.read_bytes()==raw and pid()==original,'Concurrent change')
+    try:
+        change(action=='grant')
+        require(live()==after and pid()==original and path.read_bytes()==raw,'Verification failed')
+        tmp.replace(path)
+    except BaseException:
+        if path.read_bytes()==raw and live()!=before:
+            change(action!='grant')
+            require(live()==before,'Rollback failed. Inspect server.')
+        raise
+    fd=os.open(path.parent,os.O_RDONLY)
+    try:os.fsync(fd)
+    finally:os.close(fd)
+    require(pid()==original and live()==named(json.loads(path.read_bytes())['inbounds'][d['inbounds'].index(i)]['settings']['clients'])==after,'Post-commit verification failed')
+print(response)

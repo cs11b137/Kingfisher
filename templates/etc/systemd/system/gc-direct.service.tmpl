@@ -1,0 +1,20 @@
+[Unit]
+Description=GoldCage independent direct endpoint
+Requires=gc-direct-guard.service
+After=gc-direct-guard.service
+Wants=gc-direct-check.service
+[Service]
+User=gc-direct
+LoadCredential=front.json:/etc/gc-direct/front.json
+ExecStartPre=+/usr/sbin/nft list chain inet gc_direct direct
+ExecStart=/opt/vps-clash/bin/xray run -c ${CREDENTIALS_DIRECTORY}/front.json
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+RestrictAddressFamilies=AF_INET AF_UNIX
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

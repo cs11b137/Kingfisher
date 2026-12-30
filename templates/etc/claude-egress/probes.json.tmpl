@@ -1,0 +1,104 @@
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "protocol": "socks",
+      "listen": "127.0.0.1",
+      "port": 19083,
+      "settings": {
+        "auth": "password",
+        "accounts": [
+          {
+            "user": "{{GATE_USER}}",
+            "pass": "{{GATE_PASS}}"
+          }
+        ],
+        "udp": true,
+        "ip": "127.0.0.1"
+      },
+      "tag": "in-primary"
+    },
+    {
+      "protocol": "socks",
+      "listen": "127.0.0.1",
+      "port": 19084,
+      "settings": {
+        "auth": "password",
+        "accounts": [
+          {
+            "user": "{{GATE_USER}}",
+            "pass": "{{GATE_PASS}}"
+          }
+        ],
+        "udp": true,
+        "ip": "127.0.0.1"
+      },
+      "tag": "in-backup"
+    }
+  ],
+  "outbounds": [
+    {
+      "tag": "out-primary",
+      "protocol": "vless",
+      "settings": {
+        "vnext": [
+          {
+            "address": "{{HOME_IP}}",
+            "port": {{PRIMARY_PORT}},
+            "users": [
+              {
+                "id": "{{PRIMARY_UUID}}",
+                "flow": "xtls-rprx-vision",
+                "encryption": "none"
+              }
+            ]
+          }
+        ]
+      },
+      "streamSettings": {
+        "network": "raw",
+        "security": "reality",
+        "realitySettings": {
+          "serverName": "{{PRIMARY_SNI}}",
+          "fingerprint": "chrome",
+          "password": "{{PRIMARY_PUBLIC}}",
+          "shortId": "{{PRIMARY_SHORT}}"
+        }
+      }
+    },
+    {
+      "protocol": "shadowsocks",
+      "tag": "out-backup",
+      "settings": {
+        "servers": [
+          {
+            "address": "{{HOME_IP}}",
+            "port": {{BACKUP_PORT}},
+            "method": "2022-blake3-aes-128-gcm",
+            "password": "{{BACKUP_PASS}}"
+          }
+        ]
+      }
+    }
+  ],
+  "routing": {
+    "rules": [
+      {
+        "type": "field",
+        "inboundTag": [
+          "in-primary"
+        ],
+        "outboundTag": "out-primary"
+      },
+      {
+        "type": "field",
+        "inboundTag": [
+          "in-backup"
+        ],
+        "outboundTag": "out-backup"
+      }
+    ]
+  }
+}

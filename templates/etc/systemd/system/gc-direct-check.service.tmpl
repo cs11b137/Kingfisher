@@ -1,0 +1,12 @@
+[Unit]
+Description=GoldCage direct-only egress check
+Requires=gc-direct-guard.service
+After=gc-direct-guard.service
+[Service]
+ExecStart=/bin/bash /etc/gc-direct/check
+ExecStopPost=/usr/sbin/nft flush set inet gc_direct valid
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

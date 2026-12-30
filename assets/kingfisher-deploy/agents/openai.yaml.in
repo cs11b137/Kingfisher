@@ -1,0 +1,4 @@
+interface:
+  display_name: "Kingfisher 专线部署"
+  short_description: "在 Mac 和 Windows 部署桌面，支持住宅专线和 VPS 直出"
+  default_prompt: "用 $kingfisher-deploy 在本机部署一个新实例，先确认住宅专线或 VPS 直出，启用 hostrun 和独立工作目录，并报告自检结果。"

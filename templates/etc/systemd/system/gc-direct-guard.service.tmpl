@@ -1,0 +1,11 @@
+[Unit]
+Description=GoldCage direct-only firewall
+After=network-online.target nftables.service
+Wants=network-online.target
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/gc-direct/guard.nft
+
+[Install]
+WantedBy=multi-user.target

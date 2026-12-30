@@ -1,0 +1,11 @@
+[Unit]
+Description=Local root only for the GoldCage Xray API
+After=cres-filter.service
+Before=cres-xray.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/claude-egress/admin.nft
+
+[Install]
+WantedBy=multi-user.target

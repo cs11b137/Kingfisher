@@ -1,0 +1,21 @@
+[Unit]
+Requires=cres-filter.service
+After=cres-filter.service
+After=network-online.target
+Wants=network-online.target
+[Service]
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_UNIX AF_NETLINK
+User=cres-xray
+LoadCredential=xray.json:/etc/claude-egress/front.json
+
+ExecStart=/opt/vps-clash/bin/xray run -c ${CREDENTIALS_DIRECTORY}/xray.json
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+Restart=on-failure
+RestartSec=4
+[Install]
+WantedBy=multi-user.target

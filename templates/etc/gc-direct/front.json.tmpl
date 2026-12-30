@@ -1,0 +1,72 @@
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "api": {
+    "tag": "gc-api",
+    "listen": "127.0.0.1:19090",
+    "services": [
+      "HandlerService"
+    ]
+  },
+  "inbounds": [
+    {
+      "listen": "{{VPS_IP}}",
+      "port": {{DIRECT_PORT}},
+      "tag": "gc-direct",
+      "protocol": "vless",
+      "settings": {
+        "clients": [],
+        "decryption": "none"
+      },
+      "streamSettings": {
+        "network": "raw",
+        "security": "reality",
+        "realitySettings": {
+          "show": false,
+          "target": "{{TARGET_IP}}:443",
+          "serverNames": [
+            "{{FRONT_SNI}}"
+          ],
+          "privateKey": "{{DIRECT_PRIVATE}}",
+          "shortIds": [
+            "{{DIRECT_SHORT}}"
+          ]
+        }
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "protocol": "freedom",
+      "tag": "only-direct",
+      "sendThrough": "{{VPS_IP}}",
+      "settings": {
+        "domainStrategy": "ForceIPv4"
+      }
+    },
+    {
+      "protocol": "blackhole",
+      "tag": "deny"
+    }
+  ],
+  "routing": {
+    "domainStrategy": "IPIfNonMatch",
+    "rules": [
+      {
+        "type": "field",
+        "ip": [
+          "127.0.0.0/8",
+          "10.0.0.0/8",
+          "172.16.0.0/12",
+          "192.168.0.0/16",
+          "169.254.0.0/16",
+          "{{VPS_NET}}",
+          "{{HOME_IP}}/32",
+          "::/0"
+        ],
+        "outboundTag": "deny"
+      }
+    ]
+  }
+}

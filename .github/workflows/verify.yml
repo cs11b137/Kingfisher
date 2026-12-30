@@ -1,0 +1,20 @@
+name: Verify Kingfisher
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check repository, run tests and validate temporary packages
+        env:
+          DOCKER_HOST: unix:///nonexistent
+        run: make package OUT="$RUNNER_TEMP/Kingfisher"

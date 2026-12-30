@@ -1,0 +1,12 @@
+[Unit]
+Description=Closed by default residential ingress gate
+Requires=cres-filter.service
+After=cres-filter.service
+Before=cres-xray.service cres-hy.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/claude-egress/guard.nft
+
+[Install]
+WantedBy=multi-user.target

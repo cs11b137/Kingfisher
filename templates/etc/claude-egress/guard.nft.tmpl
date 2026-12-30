@@ -1,0 +1,14 @@
+table inet cres_gate
+delete table inet cres_gate
+table inet cres_gate {
+ set valid {
+   type inet_service
+   flags timeout
+   timeout 8s
+ }
+ chain input {
+   type filter hook input priority -10; policy accept;
+   meta l4proto { tcp, udp } th dport @valid accept
+   meta l4proto { tcp, udp } th dport {{HOME_PORT}} drop
+ }
+}

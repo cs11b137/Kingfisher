@@ -1,0 +1,8 @@
+[Unit]
+Description=Mirror residential verification lease to firewall
+[Timer]
+OnBootSec=2s
+OnUnitInactiveSec=15s
+AccuracySec=50ms
+[Install]
+WantedBy=timers.target

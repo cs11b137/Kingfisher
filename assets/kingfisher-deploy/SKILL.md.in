@@ -1,0 +1,54 @@
+---
+name: kingfisher-deploy
+description: 在 macOS 或 Windows 上新建、续装、升级或排查 Kingfisher 住宅专线或 VPS 直出实例。适用于 Kingfisher 一键部署、处理 .request 和 .permit、验证独立路由网关、固定出口、hostrun 免密 SSH 和独立工作目录。普通 Docker、Claude 登录或 Clash 调整无需使用此技能。
+---
+
+# Kingfisher 专线部署
+
+使用随附的 [部署包](assets/Kingfisher-Share.zip) 和 [部署与验收说明](references/AGENT-DEPLOY.md)。相对路径从本技能目录解析。使用包内启动器，不依赖作者电脑上的路径或管理工具。
+
+## 确定操作范围
+
+1. 区分新建、继续、升级和只读检查。已有申请或许可时定位原目录，核对 instance.id 与用户指定的实例。多个候选无法区分时只询问目标。单独安装的 alex 不属于共享版启动器管理范围。
+2. 只读检查使用 Docker 状态、端口、已运行桌面内的 /kit/verify.sh 和只读 hostrun 命令。无需启动、授权或重建。完整的工作目录测试会创建并删除临时文件。仅在用户要求部署或完整自检时运行。
+3. 部署前说明默认权限。hostrun 允许容器以当前宿主机用户执行命令，默认挂载一个可读写工作目录，宿主机命令走宿主机网络。用户已授权整套部署时直接执行。仅申请许可用 prepare。不要将本技能用于给其他容器接入现有网关。
+
+## 线路选择
+
+新建时明确选择一条线路。未指定时先询问，不代选。
+
+| 选项 | 参数 | 入口端口 | 唯一允许出口 | 管理目录 |
+|---|---|---|---|---|
+| 1 住宅专线 | residential | @HOME_PORT@ | @HOME_IP@ | Kingfisher-Admin |
+| 2 VPS 直出 | vps | @DIRECT_PORT@ | @VPS_IP@ | Kingfisher-Direct-Admin |
+
+住宅服务保留主备自动切换、恢复回切和双线失败阻断。VPS 通过独立加密网关连接直出服务，保留固定源地址和服务端健康检查。两种模式均不跨线路回退，也不回退到宿主机出口。两条线路都使用 96 DPI、GTK/Qt 两倍缩放并关闭 CSS 叠加缩放。
+
+继续时核对 instance.route，缺失时先确认原线路。旧实例只按原线路升级，不覆盖定制实例。更换线路必须新建。遇到 ROUTE_REQUIRED 时确认用户选择，ROUTE_MISMATCH 时停止并核对原目录，不修改身份卷。
+
+## 用户名
+
+新建时可指定用户名，留空自动选择英文名。支持 3–24 位小写英文字母和数字，以字母开头，避开系统保留名。系统用户、用户组和网页登录名一致。不同实例可能随机选到同名，身份和密码仍然独立。保留 instance.user，续装沿用原名，旧共享版没有此文件时沿用 alex。不要通过修改文件给已有实例改名。
+
+用户指定名称时，Mac 在路线参数后追加用户名，例如 `bash Start.command agent vps james`。Windows 在启动命令后追加 `-UserName james`。未指定用户名时省略该参数，由启动器自动生成。核对 instance.user 与启动器输出，USER_MISMATCH 时先核对原目录，不要重建数据卷。
+
+## 共享范围
+
+Mac 和 Windows 每个实例默认共享一个工作目录。宿主机用户主目录下的 `<用户名>-workspace` 映射到 `/workspace/code`。首次创建时若目录名已占用，自动追加实例编号，避免复用已有文件。保留 `instance.workspace`，续装时沿用原目录。目录丢失或指向链接时停止并核查。原有 code、技能库、桌面及下载目录不再挂载，也不会自动搬移文件。hostrun 仍以宿主机用户权限运行，能访问工作目录之外的文件。
+
+## 执行部署
+
+1. 按说明第 1 节检查本机 Docker 环境和权限。新建时在用户指定位置或本机非同步应用数据目录中建立独立空目录。Mac 可用 ~/Library/Application Support/Kingfisher/实例名，Windows 可用 %LOCALAPPDATA%\Kingfisher\实例名。不要在技能目录、共享目录或旧实例内初始化。
+2. 新建或升级前用 shasum -a 256 或 Get-FileHash 核对内置 ZIP 的 SHA-256 为 `@ARCHIVE_DIGEST@`。不匹配就暂停。使用 ditto -x -k 或 Expand-Archive 解压。升级按说明备份并保留实例身份。继续部署时直接进入原 Kingfisher 目录。
+3. 将 ROUTE 替换成上表参数。Mac 运行 `bash Start.command agent ROUTE`。Windows 运行 `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Start.ps1 -Mode agent -Route ROUTE`。仅在退出码 3 且输出 WAIT_PERMIT 时报告线路、申请文件的绝对路径与编号，让用户交给管理 Mac。使用对应管理目录下的新版 Manage.command 动态授权。仅在用户已授权且处于管理 Mac 时为本次申请签发，否则由管理者处理。不要上传或复制其他实例的授权。管理接口异常时停止，不使用旧版重启式管理端。
+4. 收到对应许可后放入原目录再运行相同命令。失败时按说明第 4 节定位原因，修复后重试。若仍是同一故障，说明阻塞点，保留原数据和授权。避免循环重建、放开防火墙或切换直连。
+5. 按说明第 3 节验收。新版 net 独占 TUN 与专线凭证，lan 与 desktop 共享隔离内网。确认两项网络服务健康，桌面仅有 eth0、lo，默认经本实例网关。旧版只读检查沿用原版标准，不自动迁移。验收完成后，报告实例目录、本地地址、实际系统及网页登录名、线路、网关隔离、96 DPI、双源出口、SSH、工作目录路径和读写结果。区分实测和未验证项。不要读取或回显桌面密码、私钥、许可正文或代理凭证。用户自行双击 Start 查看本机密码。
+
+仅在用户指定停止或撤销时执行对应操作。Stop 保留公钥，disconnect 停止实例并移除该实例的本机公钥，专线撤销需新版管理端单独执行。撤销限制新连接，已有连接可能继续。测试增删时记录中转 PID、原实例持续连接和出口，撤销后从测试实例发起全新连接验证。清理仅针对本次编号和独立 Compose 项目，保留已有实例、镜像和主备保护。
+
+## 项目映射由独立客户端管理
+
+1. 一键工具只部署、启动和检查基础服务、hostrun 与独立工作目录。不要在部署中读取、写入、迁移、恢复或测试项目映射，也不要自动安装客户端。部署验收无需额外项目或宿主机 Python。
+2. Mac 新实例使用 CageDesk 1.6，按 ⌘N 添加本机端口，再按 ⇧⌘P 管理。Windows 单独下载并解压 CageProjects-Windows.zip，双击 Projects.cmd 输入端口。需要 Python 3.9+。两个客户端均使用本机 Docker。源码和打包说明见 https://github.com/cs11b137/CageDesk 。
+3. OrbStack 有时会保留原挂载，桌面重启不等于撤销授权。重启后先用客户端核对或恢复映射，再使用项目。主机上的管理记录不挂入桌面。hostrun 从内存读取本次路径表，仍能以宿主机用户身份执行命令。只读只限制直接文件写入。
+4. 本次拆分用于新部署。不要覆盖定制实例，也不要直接覆盖带有旧映射脚本的目录。旧版映射不会自动导入。升级前先由用户确认保留项目及权限，备份后按单独的升级计划处理。

@@ -1,0 +1,15 @@
+#!/bin/bash
+set -e
+for i in {1..20}; do
+  monitors=$(xrandr --listmonitors 2>/dev/null | awk 'NR>1 {print $NF}')
+  if [ -n "$monitors" ] && pgrep -x xfdesktop >/dev/null; then break; fi
+  sleep 1
+done
+for m in ${monitors:-screen}; do
+ for w in 0 1 2 3; do
+  b="/backdrop/screen0/monitor$m/workspace$w"
+  xfconf-query -c xfce4-desktop -p "$b/image-style" -n -t int -s 0
+  xfconf-query -c xfce4-desktop -p "$b/color-style" -n -t int -s 0
+  xfconf-query -c xfce4-desktop -p "$b/rgba1" -n -t double -s 0.145 -t double -s 0.165 -t double -s 0.19 -t double -s 1
+ done
+done

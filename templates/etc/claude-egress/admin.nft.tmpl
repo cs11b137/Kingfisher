@@ -1,0 +1,12 @@
+table inet cres_admin
+flush table inet cres_admin
+table inet cres_admin {
+ chain output {
+  type filter hook output priority -30; policy accept;
+  ip daddr 127.0.0.1 tcp dport 19089 meta skuid != 0 reject
+ }
+ chain input {
+  type filter hook input priority -30; policy accept;
+  iifname != "lo" tcp dport 19089 drop
+ }
+}

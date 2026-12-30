@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+[ "$RENEWED_LINEAGE" = "/etc/letsencrypt/live/{{VPS_IP}}" ] || exit 0
+/usr/sbin/nginx -t
+systemctl reload nginx
+systemctl restart vps-clash-hy
+
+systemctl restart cres-hy

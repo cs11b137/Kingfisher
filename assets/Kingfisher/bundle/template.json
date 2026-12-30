@@ -1,0 +1,79 @@
+{
+  "log": {
+    "level": "warn",
+    "timestamp": true
+  },
+  "dns": {
+    "servers": [
+      {
+        "tag": "remote",
+        "type": "https",
+        "server": "1.1.1.1",
+        "detour": "upstream-proxy"
+      }
+    ],
+    "rules": [],
+    "final": "remote",
+    "strategy": "ipv4_only",
+    "optimistic": {
+      "enabled": true,
+      "timeout": "1h"
+    }
+  },
+  "inbounds": [
+    {
+      "type": "tun",
+      "tag": "tun-in",
+      "interface_name": "tun0",
+      "address": [
+        "100.99.233.1/30"
+      ],
+      "auto_route": true,
+      "iproute2_table_index": 202,
+      "strict_route": true,
+      "stack": "gvisor",
+      "route_exclude_address": [
+        "127.0.0.0/8",
+        "GATEWAY/32",
+        "HOSTIP/32"
+      ]
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "vless",
+      "tag": "upstream-proxy",
+      "server": "@VPS_IP@",
+      "server_port": 0,
+      "uuid": "INSTANCE_UUID",
+      "flow": "xtls-rprx-vision",
+      "tls": {
+        "enabled": true,
+        "server_name": "@FRONT_SNI@",
+        "utls": {
+          "enabled": true,
+          "fingerprint": "chrome"
+        },
+        "reality": {
+          "enabled": true,
+          "public_key": "@PUBLIC_KEY@",
+          "short_id": "INSTANCE_SID"
+        }
+      }
+    }
+  ],
+  "route": {
+    "auto_detect_interface": true,
+    "default_domain_resolver": "local",
+    "rules": [
+      {
+        "action": "sniff"
+      },
+      {
+        "protocol": "dns",
+        "action": "hijack-dns"
+      }
+    ],
+    "final": "upstream-proxy"
+  }
+}

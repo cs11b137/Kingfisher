@@ -1,0 +1,21 @@
+[Unit]
+After=network-online.target
+Wants=network-online.target
+[Service]
+DynamicUser=yes
+LoadCredential=xray.json:/etc/vps-clash/xray.json
+
+ExecStart=/opt/vps-clash/bin/xray run -c %d/xray.json
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+IPAddressDeny=10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 100.64.0.0/10 127.0.0.0/8 ::/0
+IPAddressAllow=127.0.0.53
+Restart=on-failure
+RestartSec=4
+[Install]
+WantedBy=multi-user.target

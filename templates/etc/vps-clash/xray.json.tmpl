@@ -1,0 +1,57 @@
+{
+  "log": {
+    "access": "none",
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "listen": "{{VPS_IP}}",
+      "port": 443,
+      "protocol": "vless",
+      "settings": {
+        "clients": [
+          {
+            "id": "{{BASE_UUID}}",
+            "flow": "xtls-rprx-vision"
+          }
+        ],
+        "decryption": "none"
+      },
+      "streamSettings": {
+        "network": "raw",
+        "security": "reality",
+        "realitySettings": {
+          "target": "{{BASE_SNI}}:443",
+          "serverNames": [
+            "{{BASE_SNI}}"
+          ],
+          "privateKey": "{{BASE_PRIVATE}}",
+          "shortIds": [
+            "{{BASE_SHORT}}"
+          ],
+          "limitFallbackUpload": {
+            "afterBytes": 65536,
+            "bytesPerSec": 8192,
+            "burstBytesPerSec": 16384
+          },
+          "limitFallbackDownload": {
+            "afterBytes": 65536,
+            "bytesPerSec": 8192,
+            "burstBytesPerSec": 16384
+          }
+        }
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "protocol": "freedom",
+      "sendThrough": "{{VPS_IP}}",
+      "streamSettings": {
+        "sockopt": {
+          "domainStrategy": "ForceIPv4"
+        }
+      }
+    }
+  ]
+}

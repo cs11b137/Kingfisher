@@ -1,0 +1,19 @@
+[Unit]
+Description=Mirror validated residential route to expiring ingress gate
+Requires=cres-guard.service
+Wants=cres-fast.service
+After=cres-guard.service cres-fast.service
+[Service]
+Type=simple
+ExecStart=/etc/claude-egress/monitor
+ExecStopPost=/usr/sbin/nft flush set inet cres_gate valid
+Restart=always
+RestartSec=2
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_NET_ADMIN
+
+[Install]
+WantedBy=multi-user.target

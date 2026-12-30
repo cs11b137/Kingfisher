@@ -1,0 +1,261 @@
+import asyncio as aio, os, time, pathlib, json, itertools
+from contextlib import suppress
+from collections import Counter
+P=pathlib.Path
+RUN=P('/run/cres-fast')
+CRED=P(os.environ['CREDENTIALS_DIRECTORY'])
+HOSTS=['api.ipify.org','checkip.amazonaws.com']
+IP='{{HOME_IP}}'
+PORT={'primary':19083,'backup':19084}
+clock=time.monotonic
+def log(*msg): print(f'{clock():.3f}',*msg,flush=True)
+def write(name,data):
+    tmp=RUN/(name+'.new')
+    tmp.write_text(data)
+    if name=="valid":tmp.chmod(0o644)
+    tmp.replace(RUN/name)
+seq=itertools.count(1)
+def metric(event,**values):
+    if event=='probe' and values.get('result')=='ok' and values.get('attempts')==1 and not P('/run/cres-measure').exists():return
+    print(json.dumps(dict(event=event,mono=round(clock(),4),**values),separators=(',',':')),flush=True)
+
+SOURCE_LIMIT=3.5
+FIRST_CONNECT=1.5
+MIN_RETRY=.35
+PERIOD=2.0
+GAP=.30
+WINDOW=.050
+RESERVE=.075
+
+class Gate:
+    def __init__(self):
+        self.route=None
+        self.gen=0
+        self.streak=Counter()
+        self.live=set()
+        self.checked=0
+        self.pending=None
+        self.next_tick=0
+        self.waiters=set()
+        self.stats=Counter()
+        self.n=0
+        self.lastbatch=0
+    def close(self,reason):
+        old=self.route
+        self.route=None
+        self.checked=0
+        self.gen+=1
+        self.streak.clear()
+        n=len(self.live)
+        if self.pending:
+            self.pending[0].cancel()
+            self.pending=None
+        metric("close",cause=reason,route=old,generation=self.gen,waiting=len(self.waiters),
+               sockets=n,paired=(n-len(self.waiters))//2)
+        for w in tuple(self.live): w.transport.abort()
+        self.live.clear()
+        self.waiters.clear()
+        (RUN/'valid').unlink(missing_ok=True)
+        log("CLOSED",reason,"previous",old,"aborted sockets",n)
+    def publish(self):
+        self.checked=clock()
+        write('valid',f'{self.checked:.6f} {self.route} {self.gen}\n')
+    async def attempt(self,r,h,remaining,connect):
+        # Only the local credential file contains proxy authentication.
+        p=await aio.create_subprocess_exec('/usr/bin/curl','-q','-K',str(CRED/r),
+            '--noproxy','','--proto','=https','-fsS','--max-time',f'{remaining:.3f}',
+            '--connect-timeout',f'{connect:.3f}','--max-filesize','128',
+            '-w','\n%{http_code} %{time_connect} %{time_appconnect} %{time_starttransfer} %{time_total}',
+            'https://'+h+'/',stdout=aio.subprocess.PIPE,stderr=aio.subprocess.DEVNULL)
+        try:
+            data,_=await p.communicate()
+        finally:
+            if p.returncode is None:
+                with suppress(ProcessLookupError):p.kill()
+                await p.wait()
+        body,sep,info=data.rpartition(b'\n')
+        meta=dict(curl=p.returncode)
+        if sep:
+            with suppress(ValueError,OverflowError):
+                status,*vals=info.split()
+                if len(vals)==4:
+                    meta.update(http=int(status),**dict(zip(('connect_ms','tls_ms','first_ms','total_ms'),
+                        (round(float(v)*1000,1) for v in vals))))
+        if p.returncode==28:
+            # A timeout after TLS or with any response bytes is terminal.
+            if (not body and meta.get('http')==0 and meta.get('tls_ms')==0
+                    and meta.get('first_ms')==0):
+                return 'connect-timeout',meta
+            return 'timeout',meta
+        if p.returncode or not body.strip() or not sep:return 'probe-error',meta
+        if body.strip()!=IP.encode():return 'unexpected-ip',meta
+        if meta.get('http')!=200:return 'http-error',meta
+        return 'ok',meta
+
+    async def query(self,r,h,batch,kind,gen):
+        start=clock()
+        meta=dict(route=r,source=h,batch=batch,kind=kind,generation=gen,attempts=1)
+        outcome='internal'
+        try:
+            result,timing=await self.attempt(r,h,SOURCE_LIMIT,FIRST_CONNECT)
+            if result=='connect-timeout':
+                left=SOURCE_LIMIT-(clock()-start)
+                if left>=MIN_RETRY and self.gen==gen:
+                    meta.update(attempts=2,retry_at_ms=round((SOURCE_LIMIT-left)*1000,1))
+                    result,timing=await self.attempt(r,h,left,left)
+            meta.update(timing)
+            outcome='timeout' if result=='connect-timeout' else result
+            return outcome
+        except aio.CancelledError:
+            outcome='cancelled'
+            raise
+        finally:
+            metric("probe",**meta,result=outcome,elapsed_ms=round((clock()-start)*1000,1))
+
+    async def verify(self,r,kind='periodic',size=0):
+        gen=self.gen
+        batch=next(seq)
+        self.stats[kind]+=1
+        if size:
+            self.stats['waiting_total']+=size
+            self.stats['merged']+=size if kind=='periodic' else size-1
+            metric('dispatch',kind=kind,batch=batch,route=r,queued=size)
+        tasks=[aio.create_task(self.query(r,h,batch,kind,gen)) for h in HOSTS]
+        try:
+            for task in aio.as_completed(tasks,timeout=3.7):
+                outcome=await task
+                if outcome!='ok':
+                    if self.route==r and gen==self.gen:self.close(outcome)
+                    return False
+            return gen==self.gen
+        except Exception as e:
+            if self.route==r and gen==self.gen:self.close(type(e).__name__)
+            return False
+        finally:
+            for task in tasks:task.cancel()
+            await aio.gather(*tasks,return_exceptions=True)
+
+    def finish(self,batch,ok):
+        if not batch:return
+        future,_,route,gen=batch
+        if not future.done():
+            future.set_result(ok and self.gen==gen and self.route==route)
+
+    def enqueue(self,r,gen):
+        if self.pending is None:
+            f=aio.get_running_loop().create_future()
+            self.pending=[f,0,r,gen]
+            aio.create_task(self.dispatch(self.pending))
+        self.pending[1]+=1
+        return self.pending[0]
+
+    async def dispatch(self,batch):
+        due=max(clock()+WINDOW,self.lastbatch+GAP)
+        await aio.sleep(max(0,due-clock()))
+        if self.pending is not batch:return
+        # Periodic verification owns the next slot, even when this task woke up late.
+        if self.next_tick and clock()>=self.next_tick-RESERVE:return
+        self.pending=None
+        _,size,r,gen=batch
+        self.lastbatch=clock()
+        ok=False
+        try:
+            if gen==self.gen and r==self.route:
+                ok=await self.verify(r,'batch',size)
+        finally:self.finish(batch,ok)
+
+    async def periodic(self):
+        while True:
+            start=clock()
+            before=self.gen
+            self.next_tick=start+(PERIOD if self.route else 1.2)
+            # Detach first. Arrivals after this point cannot consume these checks.
+            batch=self.pending
+            self.pending=None
+            if batch:self.lastbatch=start
+            names=['primary'] if self.route=='primary' else ['primary','backup']
+            # Never cut a check short on an active route. Once backup has
+            # passed BOTH checks, bound the wait on the inactive primary.
+            jobs=[aio.create_task(self.verify(r,'periodic',batch[1] if batch and batch[2]==r else 0)) for r in names]
+            try:
+                if len(jobs)==1:
+                    results=[await jobs[0]]
+                else:
+                    backup_ok=await jobs[1]
+                    if backup_ok and not jobs[0].done():
+                        await aio.wait([jobs[0]],timeout=max(0,start+1.25-clock()))
+                    if backup_ok and not jobs[0].done():
+                        jobs[0].cancel()
+                        primary_ok=False
+                    else:
+                        primary_ok=await jobs[0]
+                    results=[primary_ok,backup_ok]
+            finally:
+                for job in jobs:job.cancel()
+                await aio.gather(*jobs,return_exceptions=True)
+            if before==self.gen:
+                for r,ok in zip(names,results):
+                    self.streak[r]=self.streak[r]+1 if ok else 0
+                best=next((r for r in names if self.streak[r]>=3),None)
+                if best and self.route!=best:
+                    if self.route:self.close('return-primary')
+                    self.gen+=1
+                    self.route=best
+                    self.streak[best]=3
+                    log('OPEN',best,'three checks passed')
+                if self.route:self.publish()
+            if batch:self.finish(batch,batch[2] in names and results[names.index(batch[2])])
+            write('stats',f'{self.n} approved TCP connections; {len(self.live)} active sockets\n')
+            write('scheduler',json.dumps(dict(self.stats,waiting=len(self.waiters),approved=self.n))+'\n')
+            await aio.sleep(max(.01,self.next_tick-clock()))
+
+    async def watchdog(self):
+        while True:
+            if self.route and clock()-self.checked>=7.8: self.close('expired')
+            await aio.sleep(.05)
+    async def pump(self,a,b):
+        while True:
+            buf=await a.read(65536)
+            if not buf: break
+            if not self.route or clock()-self.checked>=7.8:
+                self.close("stale-stream")
+                return
+            b.write(buf)
+            await b.drain()
+        if b.can_write_eof(): b.write_eof()
+    async def accept(self,reader,writer):
+        gen,r=self.gen,self.route
+        ws=[writer]
+        try:
+            if not r or len(self.live)>=1024 or clock()-self.checked>=7.8: return
+            self.live.add(writer)
+            self.waiters.add(writer)
+            if not await aio.shield(self.enqueue(r,gen)) or gen!=self.gen:return
+            other,out=await aio.wait_for(aio.open_connection('127.0.0.1',PORT[r]),1)
+            ws.append(out)
+            if gen!=self.gen or clock()-self.checked>=7.8: return
+            self.waiters.discard(writer)
+            self.live.add(out)
+            self.n+=1
+            pumps=[aio.create_task(self.pump(reader,out)),aio.create_task(self.pump(other,writer))]
+            try:
+                await aio.gather(*pumps)
+            finally:
+                for task in pumps: task.cancel()
+                await aio.gather(*pumps,return_exceptions=True)
+        except Exception:
+            pass
+        finally:
+            self.waiters.discard(writer)
+            for w in ws:
+                self.live.discard(w)
+                w.close()
+async def main():
+    gate=Gate()
+    gate.close('start')
+    server=await aio.start_server(gate.accept,'127.0.0.1',19085)
+    try:
+        async with server:
+            await aio.gather(gate.periodic(),gate.watchdog(),server.serve_forever())
+    finally: gate.close('shutdown')
+if __name__=='__main__':aio.run(main())

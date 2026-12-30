@@ -1,0 +1,5 @@
+[Unit]
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/opt/vps-clash/bin/certbot renew --cert-name {{VPS_IP}} --quiet --deploy-hook /etc/vps-clash/reload

@@ -1,0 +1,129 @@
+services:
+  enroll:
+    image: ${GC_IMAGE:?}
+    profiles: [setup]
+    network_mode: none
+    entrypoint: [/usr/bin/python3, -I, /kit/enroll.py]
+    volumes:
+      - identity:/identity
+      - web:/web
+      - ./enroll.py:/kit/enroll.py:ro
+  net:
+    environment:
+      GC_ROUTE: "${GC_ROUTE:-unset}"
+      GC_PREFIX: "${GC_PREFIX:-10.64.0}"
+      GC_MAC: "${GC_MAC:-02:00:00:00:01}"
+    image: ghcr.io/sagernet/sing-box@sha256:bdb4ba8d3e1c1bd045600a68e9c87b2fb1e542b97685f7dfe477dabf3934cd01
+    networks:
+      default:
+        interface_name: eth0
+        gw_priority: 1
+      private:
+        ipv4_address: ${GC_PREFIX:-10.64.0}.2
+        interface_name: lan0
+    sysctls:
+      net.ipv4.ip_forward: "1"
+      net.ipv4.conf.all.rp_filter: "0"
+      net.ipv4.conf.default.rp_filter: "0"
+      net.ipv6.conf.all.disable_ipv6: "1"
+    entrypoint: [/bin/sh, /kit/gateway.sh]
+    cap_add: [NET_ADMIN]
+    devices: ["/dev/net/tun:/dev/net/tun"]
+    volumes:
+      - identity:/identity:ro
+      - ./gateway.sh:/kit/gateway.sh:ro
+      - ./template-vps.json:/kit/template-vps.json:ro
+      - ./template.json:/kit/template.json:ro
+      - ./proxy/resolv.conf:/etc/resolv.conf:ro
+    tmpfs: ["/run/gc:mode=0700"]
+    ports: ["127.0.0.1::3000"]
+    healthcheck:
+      test: ["CMD-SHELL","ip link show tun0 | grep -q 'UP' && nft list chain inet gc out | grep -q 'policy drop' && nft list chain inet gc forward | grep -q 'policy drop'"]
+      interval: 3s
+      timeout: 2s
+      retries: 8
+    restart: unless-stopped
+  lan:
+    environment:
+      GC_PREFIX: "${GC_PREFIX:-10.64.0}"
+      GC_MAC: "${GC_MAC:-02:00:00:00:01}"
+    image: ghcr.io/sagernet/sing-box@sha256:bdb4ba8d3e1c1bd045600a68e9c87b2fb1e542b97685f7dfe477dabf3934cd01
+    hostname: ${GC_NAME:?}
+    entrypoint: ["/bin/sh","/kit/lan.sh"]
+    volumes:
+      - ./lan.sh:/kit/lan.sh:ro
+    networks:
+      private:
+        mac_address: "${GC_MAC:-02:00:00:00:01}:03"
+        ipv4_address: ${GC_PREFIX:-10.64.0}.3
+        interface_name: eth0
+    sysctls:
+      net.ipv6.conf.all.disable_ipv6: "1"
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN]
+    healthcheck:
+      test: ["CMD-SHELL","ip route | grep -q '^default via ${GC_PREFIX:-10.64.0}.2 ' && nft list chain inet workstation out | grep -q 'policy drop'"]
+      interval: 3s
+      retries: 6
+    restart: unless-stopped
+  desktop:
+    image: ${GC_IMAGE:?}
+    network_mode: service:lan
+    depends_on:
+      lan:
+        condition: service_healthy
+      net:
+        condition: service_healthy
+    entrypoint: ["/bin/bash","/kit/session.sh"]
+    cap_drop: [NET_RAW]
+    environment:
+      GC_PREFIX: "${GC_PREFIX:-10.64.0}"
+      PUID: "1000"
+      PGID: "1000"
+      BOX_COUNTRY: US
+      BOX_TZ: America/Los_Angeles
+      BOX_LANG: en_US.UTF-8
+      GC_ROUTE: "${GC_ROUTE:-unset}"
+      BOX_LOCKED_IP: "${GC_EXIT:-unset}"
+      SELKIES_SCALING_DPI: "96"
+      TZ: America/Los_Angeles
+      LANG: en_US.UTF-8
+      LC_ALL: en_US.UTF-8
+      GDK_SCALE: "2"
+      QT_SCALE_FACTOR: "2"
+      SELKIES_COMMAND_ENABLED: "false"
+      SELKIES_USE_CSS_SCALING: "false"
+      SELKIES_ENCODER: "h264enc,jpeg"
+      SELKIES_FRAMERATE: "30,8-120"
+      TITLE: Desktop
+    shm_size: 2gb
+    mem_limit: 6g
+    volumes:
+      - ./session.sh:/kit/session.sh:ro
+      - ./verify.sh:/kit/verify.sh:ro
+      - ./proxy/resolv.conf:/etc/resolv.conf:ro
+      - web:/web:ro
+      - data:/config
+      - skills:/skills
+      - code:/workspace/code
+      - downloads:/workspace/Downloads
+      - desk:/workspace/Desktop
+    restart: unless-stopped
+volumes:
+  identity:
+  web:
+  data:
+  skills:
+  code:
+  downloads:
+  desk:
+
+networks:
+  private:
+    driver: bridge
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+    ipam:
+      config:
+        - subnet: ${GC_PREFIX:-10.64.0}.0/29

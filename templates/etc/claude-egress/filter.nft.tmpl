@@ -1,0 +1,21 @@
+table inet cres
+flush table inet cres
+table inet cres {
+ chain output {
+  type filter hook output priority 0; policy accept;
+  meta skuid "cres-xray" jump xray
+  meta skuid "cres-hy" jump hy
+ }
+ chain xray {
+  ct direction reply accept
+  ip daddr 127.0.0.1 accept
+  ip daddr {{HOME_IP}} tcp dport {{{PRIMARY_PORT}},{{BACKUP_PORT}}} accept
+  ip daddr {{TARGET_IP}} tcp dport 443 accept
+  reject
+ }
+ chain hy {
+  ct direction reply accept
+  ip daddr 127.0.0.1 accept
+  reject
+ }
+}

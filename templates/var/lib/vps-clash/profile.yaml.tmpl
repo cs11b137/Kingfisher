@@ -1,0 +1,182 @@
+{
+  "mode": "rule",
+  "ipv6": false,
+  "allow-lan": false,
+  "log-level": "warning",
+  "profile": {
+    "store-selected": true
+  },
+  "dns": {
+    "enable": true,
+    "ipv6": false,
+    "enhanced-mode": "fake-ip",
+    "fake-ip-range": "198.18.0.1/16",
+    "fake-ip-filter": [
+      "*.lan",
+      "*.local"
+    ],
+    "nameserver": [
+      "https://1.1.1.1/dns-query#VPS"
+    ],
+    "nameserver-policy": {
+      "+.cn": [
+        "https://223.5.5.5/dns-query"
+      ],
+      "+.anthropic.com": [
+        "https://1.1.1.1/dns-query#Claude-Home"
+      ],
+      "+.anthropic.ai": [
+        "https://1.1.1.1/dns-query#Claude-Home"
+      ],
+      "+.claude.com": [
+        "https://1.1.1.1/dns-query#Claude-Home"
+      ],
+      "+.claude.ai": [
+        "https://1.1.1.1/dns-query#Claude-Home"
+      ],
+      "+.claudeusercontent.com": [
+        "https://1.1.1.1/dns-query#Claude-Home"
+      ],
+      "+.claudemcpcontent.com": [
+        "https://1.1.1.1/dns-query#Claude-Home"
+      ],
+      "+.claudeassets.com": [
+        "https://1.1.1.1/dns-query#Claude-Home"
+      ],
+      "+.claudeusercontent.net": [
+        "https://1.1.1.1/dns-query#Claude-Home"
+      ]
+    },
+    "direct-nameserver": [
+      "https://223.5.5.5/dns-query"
+    ]
+  },
+  "proxies": [
+    {
+      "name": "REALITY",
+      "type": "vless",
+      "server": "{{VPS_IP}}",
+      "port": 443,
+      "uuid": "{{BASE_UUID}}",
+      "flow": "xtls-rprx-vision",
+      "network": "tcp",
+      "tls": true,
+      "udp": true,
+      "servername": "{{BASE_SNI}}",
+      "client-fingerprint": "chrome",
+      "reality-opts": {
+        "public-key": "{{BASE_PUBLIC}}",
+        "short-id": "{{BASE_SHORT}}",
+        "support-x25519mlkem768": true
+      }
+    },
+    {
+      "name": "HY2",
+      "type": "hysteria2",
+      "server": "{{VPS_IP}}",
+      "port": 443,
+      "password": "{{BASE_HY_PASS}}",
+      "skip-cert-verify": false
+    },
+    {
+      "name": "Claude-REALITY",
+      "type": "vless",
+      "server": "{{VPS_IP}}",
+      "port": {{HOME_PORT}},
+      "uuid": "{{HOME_UUID}}",
+      "flow": "xtls-rprx-vision",
+      "network": "tcp",
+      "tls": true,
+      "udp": true,
+      "servername": "{{FRONT_SNI}}",
+      "client-fingerprint": "chrome",
+      "reality-opts": {
+        "public-key": "{{HOME_PUBLIC}}",
+        "short-id": "{{HOME_SHORT}}",
+        "support-x25519mlkem768": true
+      }
+    },
+    {
+      "name": "Claude-HY2",
+      "type": "hysteria2",
+      "server": "{{VPS_IP}}",
+      "port": {{HOME_PORT}},
+      "password": "{{HOME_HY_PASS}}",
+      "skip-cert-verify": false
+    }
+  ],
+  "proxy-groups": [
+    {
+      "name": "VPS",
+      "type": "select",
+      "proxies": [
+        "REALITY",
+        "HY2"
+      ]
+    },
+    {
+      "name": "AI",
+      "type": "select",
+      "proxies": [
+        "VPS"
+      ]
+    },
+    {
+      "name": "Global-Web",
+      "type": "select",
+      "proxies": [
+        "VPS"
+      ]
+    },
+    {
+      "name": "Claude-Home",
+      "type": "select",
+      "proxies": [
+        "Claude-REALITY",
+        "Claude-HY2"
+      ]
+    }
+  ],
+  "rules": [
+    "IP-CIDR,{{VPS_IP}}/32,DIRECT,no-resolve",
+    "DOMAIN-SUFFIX,anthropic.com,Claude-Home",
+    "DOMAIN-SUFFIX,anthropic.ai,Claude-Home",
+    "DOMAIN-SUFFIX,claude.com,Claude-Home",
+    "DOMAIN-SUFFIX,claude.ai,Claude-Home",
+    "DOMAIN-SUFFIX,claudeusercontent.com,Claude-Home",
+    "DOMAIN-SUFFIX,claudemcpcontent.com,Claude-Home",
+    "DOMAIN-SUFFIX,claudeassets.com,Claude-Home",
+    "DOMAIN-SUFFIX,claudeusercontent.net,Claude-Home",
+    "PROCESS-PATH-REGEX,(?i)^/.*/Claude[.]app/Contents/.*$,Claude-Home",
+    "PROCESS-PATH-REGEX,^/Users/[^/]+/[.]local/share/claude/versions/[^/]+$,Claude-Home",
+    "PROCESS-NAME,claude,Claude-Home",
+    "PROCESS-NAME,Claude Helper,Claude-Home",
+    "DOMAIN-SUFFIX,openai.com,AI",
+    "DOMAIN-SUFFIX,chatgpt.com,AI",
+    "DOMAIN-SUFFIX,oaistatic.com,AI",
+    "DOMAIN-SUFFIX,oaiusercontent.com,AI",
+    "DOMAIN-SUFFIX,chat.com,AI",
+    "DOMAIN-SUFFIX,anthropic.com,AI",
+    "DOMAIN-SUFFIX,claude.ai,AI",
+    "DOMAIN-SUFFIX,claude.com,AI",
+    "DOMAIN-SUFFIX,claudeusercontent.com,AI",
+    "DOMAIN-SUFFIX,gemini.google.com,AI",
+    "DOMAIN-SUFFIX,aistudio.google.com,AI",
+    "DOMAIN-SUFFIX,generativelanguage.googleapis.com,AI",
+    "DOMAIN-SUFFIX,googleapis.com,AI",
+    "DOMAIN-SUFFIX,google.com,AI",
+    "DOMAIN-SUFFIX,gstatic.com,AI",
+    "DOMAIN-SUFFIX,googleusercontent.com,AI",
+    "DOMAIN-SUFFIX,local,DIRECT",
+    "DOMAIN-SUFFIX,lan,DIRECT",
+    "GEOIP,private,DIRECT,no-resolve",
+    "DOMAIN,stun.cloudflare.com,VPS",
+    "DOMAIN-REGEX,^(stun|turn)s?[0-9]*\\.,VPS",
+    "AND,((NETWORK,UDP),(DST-PORT,3478-3481/5349/19302-19309)),VPS",
+    "GEOSITE,private,DIRECT",
+    "GEOSITE,cn,DIRECT",
+    "GEOIP,CN,DIRECT,no-resolve",
+    "MATCH,Global-Web"
+  ],
+  "find-process-mode": "strict"
+}

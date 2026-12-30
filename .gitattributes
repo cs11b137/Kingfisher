@@ -1,0 +1,5 @@
+# Template substitutions, SHA256SUMS and launchers require identical bytes.
+* -text
+*.png binary
+*.jpg binary
+*.cmd whitespace=cr-at-eol

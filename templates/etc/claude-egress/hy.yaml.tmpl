@@ -1,0 +1,23 @@
+{
+  "auth": {
+    "password": "{{HOME_HY_PASS}}",
+    "type": "password"
+  },
+  "listen": "{{VPS_IP}}:{{HOME_PORT}}",
+  "outbounds": [
+    {
+      "name": "home",
+      "socks5": {
+        "addr": "127.0.0.1:19082",
+        "password": "{{HY_PASS}}",
+        "username": "{{HY_USER}}"
+      },
+      "type": "socks5"
+    }
+  ],
+  "tls": {
+    "cert": "/run/credentials/cres-hy.service/cert",
+    "key": "/run/credentials/cres-hy.service/key",
+    "sniGuard": "disable"
+  }
+}

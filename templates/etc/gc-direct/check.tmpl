@@ -1,0 +1,21 @@
+#!/bin/bash
+set -eu
+ip={{VPS_IP}}
+while true;do
+ ok=0
+ if ip -4 route get 1.1.1.1 |grep -q 'dev {{INTERFACE}} .*src {{VPS_IP}} ';then
+  for url in https://api.ipify.org https://checkip.amazonaws.com/;do
+   result=$(curl -q4fsS --noproxy '*' --interface "$ip" -m 6 "$url") || continue
+   if [ "$result" != "$ip" ];then ok=0;break;fi
+   ok=1
+  done
+ fi
+ if [ "$ok" = 1 ];then
+  printf 'flush set inet gc_direct valid\nadd element inet gc_direct valid { %s timeout 45s }\n' "$ip"|nft -f -
+  sleep 25
+ else
+  nft flush set inet gc_direct valid
+  echo 'Egress unavailable; direct access closed'
+  sleep 4
+ fi
+done

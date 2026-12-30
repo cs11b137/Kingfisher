@@ -1,0 +1,24 @@
+#!/usr/bin/python3
+import time, subprocess, os
+def read():
+    try:
+        fd=os.open('/run/cres-fast/valid',os.O_RDONLY|os.O_NONBLOCK|os.O_NOFOLLOW)
+        try: ts,r,g=os.read(fd,100).split()
+        finally: os.close(fd)
+        left=int(1000*(float(ts)+7.9-time.monotonic()))
+        if r in (b'primary',b'backup') and 100<=left<=7900:
+            return (ts,r,g),left
+    except (OSError,ValueError,OverflowError): pass
+    return None,0
+previous=False
+while True:
+    current,left=read()
+    if current!=previous:
+        rules='flush set inet cres_gate valid\n'
+        if current:
+            rules+='add element inet cres_gate valid { {{HOME_PORT}} timeout %dms }\n'%left
+        subprocess.run(['/usr/sbin/nft','-f','-'],input=rules,text=True,check=True,timeout=1)
+        if bool(current)!=bool(previous):
+            print('%.3f'%time.monotonic(),'firewall',('open' if current else 'closed'),flush=True)
+        previous=current
+    time.sleep(.04)

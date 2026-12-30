@@ -1,0 +1,9 @@
+[Unit]
+After=nftables.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/claude-egress/filter.nft
+
+[Install]
+WantedBy=multi-user.target

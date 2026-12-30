@@ -1,0 +1,25 @@
+[Unit]
+Description=Per-connection verified residential relay
+Requires=cres-guard.service
+Wants=cres-probes.service
+After=cres-guard.service cres-probes.service
+[Service]
+DynamicUser=yes
+RuntimeDirectory=cres-fast
+RuntimeDirectoryMode=0755
+UMask=0077
+LoadCredential=primary:/etc/claude-egress/probe-primary
+LoadCredential=backup:/etc/claude-egress/probe-backup
+ExecStart=/usr/bin/python3 -I /usr/local/lib/cres-fast.py
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_UNIX AF_NETLINK
+IPAddressDeny=any
+IPAddressAllow=localhost
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+Restart=always
+RestartSec=1
+[Install]
+WantedBy=multi-user.target

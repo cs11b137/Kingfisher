@@ -11,7 +11,8 @@ sys.path.insert(0,str(ROOT/'scripts'))
 from package_kit import BASE, BUILD
 
 EXTRA={'.gitignore','.gitattributes','.github/workflows/verify.yml','README.md','CHANGELOG.md',
-       'AGENTS.md','Makefile','docs/INSTALL.md','assets/templates.txt','scripts/package_kit.py',
+       'AGENTS.md','CLAUDE.md','.agents/skills/kingfisher/SKILL.md','docs/MAINTAINING.md',
+       'Makefile','docs/INSTALL.md','assets/templates.txt','scripts/package_kit.py',
        'scripts/install_cli.py','scripts/check_source.py','scripts/check_release.py'}
 DENY=re.compile(r'(?i)(^|/)(?:\.env(?:\..*)?|known_hosts.*|id_rsa.*|id_ed25519.*|authorized_keys|'
                 r'instance\..*|private|backups?|GoldCage\.json|resident-input\.json|public\.json|'

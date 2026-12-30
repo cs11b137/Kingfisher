@@ -54,3 +54,8 @@
 **/register.py
 **/manage.py
 **/Manage.command
+!/CLAUDE.md
+!/.agents/
+!/.agents/skills/
+!/.agents/skills/kingfisher/
+!/.agents/skills/kingfisher/SKILL.md

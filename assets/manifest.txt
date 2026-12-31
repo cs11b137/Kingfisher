@@ -53,6 +53,7 @@ Kingfisher/bundle/hostrun.yaml
 Kingfisher/bundle/lan.sh
 Kingfisher/bundle/mac.sh
 Kingfisher/bundle/proxy/resolv.conf
+Kingfisher/bundle/relay.py
 Kingfisher/bundle/session.sh
 Kingfisher/bundle/template-vps.json
 Kingfisher/bundle/template.json

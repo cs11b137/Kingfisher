@@ -10,12 +10,17 @@ case "$GC_ROUTE" in
 esac
 gw=$(ip -4 route show default | awk 'NR==1 {print $3}')
 echo "$gw" | grep -Eq '^[0-9]+(\.[0-9]+){3}$'
-hostip=127.0.0.1
+# Only net sees this per-instance secret. Keep it off argv and the environment.
+{ read -r relay_port; read -r relay_key; } </run/kingfisher-relay
+case "$relay_port" in ""|*[!0-9]*|0*) exit 1 ;; esac
+test "$relay_port" -ge 1024 && test "$relay_port" -le 65535 || exit 1
+case "$relay_key" in *[!a-f0-9]*) exit 1 ;; esac
+test "${#relay_key}" = 64
 ssh_rule=""
-if [ "${GC_HOSTRUN:-0}" = 1 ]; then
 hostip=$(awk '$2=="host.docker.internal" && $1 ~ /^[0-9.]+$/ {print $1;exit}' /etc/hosts)
 echo "$hostip" | grep -Eq '^[0-9]+(\.[0-9]+){3}$'
 printf '%s\n' "$hostip" >/run/gc/host-ip
+if [ "${GC_HOSTRUN:-0}" = 1 ]; then
 ssh_rule="iifname lan0 oifname eth0 ip daddr $hostip tcp dport 22 counter accept"
 fi
 test "$(cat /proc/sys/net/ipv4/ip_forward)" = 1
@@ -29,7 +34,7 @@ table inet gc {
   ip daddr 127.0.0.11 drop
   oifname "lo" accept
   oifname "tun0" accept
-  oifname "eth0" ip daddr @VPS_IP@ tcp dport $port accept
+  oifname "eth0" ip daddr $hostip tcp dport $relay_port counter accept
   counter drop
  }
  chain in {
@@ -76,11 +81,13 @@ ip rule add pref 104 iif lan0 lookup 202
 { read -r user; read -r sid; } </identity/ready
 while IFS= read -r line; do
  line=${line//HOSTIP/$hostip}
+ line=${line//\"RELAY_PORT\"/$relay_port}
+ line=${line//RELAY_KEY/$relay_key}
  line=${line//INSTANCE_UUID/$user}
  line=${line//INSTANCE_SID/$sid}
  printf '%s\n' "${line//GATEWAY/$gw}"
 done <"$template" >/run/gc/config.json
-unset user sid line
+unset user sid line relay_key
 sing-box check -c /run/gc/config.json
 # This MAC is the desktop's permanent next hop. Claim it only after nft validation.
 ip link set dev lan0 address ${GC_MAC}:02

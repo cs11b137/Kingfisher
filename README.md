@@ -2,6 +2,10 @@
 
 **把仓库链接和任务发给有访问权限的 Agent。** Agent 可以直接从仓库运行 CLI，处理新 VPS、住宅主备、授权、隔离桌面和 CageDesk。日常使用无需安装插件、编译或打包。
 
+## 0.8.0 的新桌面
+
+新版 Builder 构建的部署包在获批续装时自动启用物理网卡转发。网关保留 VLESS REALITY 加密和双源出口检查。仅允许当前实例访问指定入口，独立于宿主机代理规则。Mac 与 Windows 的安装条件、故障处理和旧包兼容见[安装说明](docs/INSTALL.md)。Windows 仍需实机验收。
+
 ## 首次交给 Agent
 
 > 使用私有仓库 https://github.com/cs11b137/Kingfisher 的 main 分支。先读根目录 AGENTS.md 和 SKILL.md，再做离线自检。报告当前能力、缺失依赖和可执行的下一步。不要连接 VPS、启动桌面、触发 Claude 或修改已有环境。

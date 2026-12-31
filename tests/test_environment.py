@@ -55,6 +55,10 @@ class P2(unittest.TestCase):
             name='template.json' if route=='residential' else 'template-vps.json'
             client=json.loads((self.kit/'bundle'/name).read_text())['outbounds'][0]
             self.assertEqual(client['server_port'],server['port'])
+            self.assertEqual(client['detour'],'physical-relay')
+            upstream=json.loads((self.kit/'bundle'/name).read_text())['outbounds'][1]
+            self.assertEqual((upstream['tag'], upstream['server'], upstream['server_port'], upstream['password']),
+                             ('physical-relay','HOSTIP','RELAY_PORT','RELAY_KEY'))
             self.assertEqual(server['port'],int(port))
             self.assertEqual(client['server'],server['listen'])
             tls=server['streamSettings']['realitySettings']
@@ -158,6 +162,9 @@ esac
         self.assertEqual(services['desktop']['labels']['io.goldcage.projects'],'v2')
         self.assertEqual(services['desktop']['network_mode'],'service:lan')
         self.assertEqual(services['net']['ports'][0]['host_ip'],'127.0.0.1')
+        self.assertEqual(services['net']['labels']['io.kingfisher.transport'],'physical-relay')
+        self.assertEqual([(name,v.get('read_only')) for name,c in services.items()
+                          for v in c.get('volumes',[]) if v['target']=='/run/kingfisher-relay'],[('net',True)])
 
     def exercise(self,route):
         prefix,folder,src=assemble.ROUTES[route]

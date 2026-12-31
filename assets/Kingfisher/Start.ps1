@@ -66,10 +66,19 @@ $inst=(Get-Content instance.id -Raw).Trim()
 if ($inst -cnotmatch '^[0-9a-f]{16}$') { throw 'Invalid instance.id' }
 $env:GC_NAME="desk-$inst"
 $dc=@('compose','--env-file','bundle/empty.env','-p',"gch-$inst",'-f','bundle/compose.yaml')
-if ($Mode -eq 'stop') { Invoke-GcDocker @dc stop; exit }
+function Invoke-KingfisherRelay([string]$Action) {
+    if (Get-Command py.exe -ErrorAction SilentlyContinue) {
+        & py.exe -3 -IB bundle/relay.py $Action
+    } else {
+        & python.exe -IB bundle/relay.py $Action
+    }
+    if ($LASTEXITCODE -ne 0) { throw 'Physical relay failed. No fallback.' }
+}
+if ($Mode -eq 'stop') { Invoke-GcDocker @dc stop; Invoke-KingfisherRelay stop; exit }
 . ./bundle/WindowsShare.ps1
 if ($Mode -eq 'disconnect') {
     Invoke-GcDocker @dc stop
+    Invoke-KingfisherRelay stop
     & ./bundle/WindowsHost.ps1 remove $inst $loginName
     exit 0
 }
@@ -103,6 +112,7 @@ if (Test-Path -LiteralPath "$fp.permit") {
     if ($ready -eq '1' -and $result -eq 'updated') { Invoke-GcDocker @dc down }
 }
 Initialize-GcWorkspace
+Invoke-KingfisherRelay start
 Invoke-GcDocker @dc up -d --wait --wait-timeout 60 net lan
 $bridge=Invoke-GcDocker network inspect --format '{{.Internal}} {{.EnableIPv6}} {{.Options}}' "gch-$($inst)_private"
 if ($bridge -notlike 'true false *com.docker.network.bridge.gateway_mode_ipv4:isolated*') { throw 'Private bridge isolation check failed.' }

@@ -144,17 +144,27 @@ def build(work,dest,spec):
     gateway=once(get('bundle/gateway.sh'),'test -s /identity/ready',f"""test "$(cat /identity/environment)" = '{env}'
 test -s /identity/ready""")
     put('bundle/gateway.sh',gateway)
+    relay_profile=dict(environment=env,server=spec['server'],demo=spec['demo'],
+                       ports={key:node['port'] for key,node in spec['routes'].items()})
+    relay=once(get('bundle/relay.py'),'PROFILE = None','PROFILE = '+repr(relay_profile))
+    compile(relay,'relay.py','exec')
+    put('bundle/relay.py',relay)
     for name in ('session.sh','verify.sh'):
         put('bundle/'+name,get('bundle/'+name))
     compose=get('bundle/compose.yaml')
     for role in ('net','lan','desktop'):
-        compose=once(compose,'\n  '+role+':\n',f'\n  {role}:\n    labels:\n      io.goldcage.environment: "{env}"\n')
+        label='      io.kingfisher.transport: physical-relay\n' if role=='net' else ''
+        compose=once(compose,'\n  '+role+':\n',f'\n  {role}:\n    labels:\n      io.goldcage.environment: "{env}"\n{label}')
     put('bundle/compose.yaml',compose)
     for route,name in [('residential','template.json'),('vps','template-vps.json')]:
         if route not in spec["routes"]:continue
         obj=json.loads(get('bundle/'+name))
         node,=obj['outbounds']
         node.update(server=spec['server'],server_port=spec['routes'][route]['port'])
+        node['detour']='physical-relay'
+        obj['outbounds'].append(dict(type='socks',tag='physical-relay',version='5',
+                                     server='HOSTIP',server_port='RELAY_PORT',username='kingfisher',
+                                     password='RELAY_KEY',bind_interface='eth0'))
         node['tls']['server_name']=spec['sni']
         node['tls']['reality']['public_key']=spec['routes'][route]['publicKey']
         put('bundle/'+name,json.dumps(obj,indent=2)+'\n')

@@ -21,7 +21,7 @@ BUILD+=['assets/'+n for n in ('manifest.txt','executables.txt','admin/residentia
 BUILD+=['assets/CageDesk/'+n for n in ('windows/manager.py','windows/Projects.cmd','windows/Projects.ps1',
         'windows/README.md','windows/build.py','main.swift','Drop.swift','Paste.swift','PasteTarget.swift',
         'Projects.swift','icon.swift','Info.plist','drop.py','paste.py','build.sh','scoped_projects.py')]
-BUILD+=['docs/P5.md','tests/test_stability.py','tests/test_residential.py','docs/P3.md','tests/test_environment.py','tests/test_kit.py','tests/test_cli.py']
+BUILD+=['tests/test_relay.py','docs/P5.md','tests/test_stability.py','tests/test_residential.py','docs/P3.md','tests/test_environment.py','tests/test_kit.py','tests/test_cli.py']
 BUILD+=['assets/'+line for line in (ROOT/'assets/manifest.txt').read_text().splitlines()]
 BUILD+=['templates/'+name for name in (ROOT/'assets/templates.txt').read_text().splitlines()]
 

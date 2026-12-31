@@ -17,7 +17,7 @@ import zipfile
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
 FULL=(ROOT/'scripts/private_commands.py').is_file()
-VERSION='0.7.0'
+VERSION='0.8.0'
 ROUTES=('residential','vps')
 BUNDLE='Kingfisher-Share.zip'
 # Schema 2 is shared with CageDesk. A client must have one archive format.
@@ -134,11 +134,17 @@ def inspect(info,key):
     route=d['GC_ROUTE']
     need(route in info['routes'] and env(net)['GC_ROUTE']==route and valid_user(d['GC_LOGIN']) and
          d['BOX_LOCKED_IP']==info['routes'][route]['exit'],'ROUTE_MISMATCH')
+    path=net['Config']['Labels'].get('io.kingfisher.transport','legacy-host-route')
+    need(path in ('legacy-host-route','physical-relay'),'UNKNOWN_TRANSPORT')
+    if path=='physical-relay':
+        mounts=[(c,m) for c in trio for m in c.get('Mounts',[]) if m['Destination']=='/run/kingfisher-relay']
+        need(len(mounts)==1 and mounts[0][0] is net and mounts[0][1]['Type']=='bind'
+             and mounts[0][1]['RW'] is False,'RELAY_MOUNT_INVALID')
     ports=net['NetworkSettings']['Ports']['3000/tcp']
     need(len(ports)==1 and ports[0]['HostIp']=='127.0.0.1' and 1024<=int(ports[0]['HostPort'])<=65535,
          'NONLOCAL_PORT')
     return dict(instance=key,port=int(ports[0]['HostPort']),user=d['GC_LOGIN'],route=route,
-                status='metadata_ok'),desk['Id']
+                status='metadata_ok',transport=path),desk['Id']
 
 def check_instance(info,key,probe=False):
     engine()
@@ -175,6 +181,12 @@ def install_tree(root,dest,apply):
                 if rec.external_attr>>16 & 0o111:file.chmod(0o700)
     return resume
 
+def transport(root):
+    bundle=client_archive(root)
+    with zipfile.ZipFile(root/bundle) as z:
+        return ('physical-relay' if ARCHIVES[bundle]+'bundle/relay.py' in z.namelist()
+                else 'legacy-host-route')
+
 def deploy(args,root,info):
     dest=args.directory.expanduser().absolute()
     need(not dest.is_symlink(),'UNSAFE_PATH')
@@ -197,7 +209,7 @@ def deploy(args,root,info):
     need(route in info['routes'],'ROUTE_UNAVAILABLE')
     need(login is None or valid_user(login),'INVALID_USER')
     plan=dict(status='plan',directory=str(dest),route=route,resume=resume,demo=info['demo'],
-              environment=info['environment'],hostrun='host user and network')
+              environment=info['environment'],transport=transport(root),hostrun='host user and network')
     if args.permit:
         permit=args.permit.expanduser()
         need(resume and not permit.is_symlink() and permit.is_file() and permit.stat().st_size<=1024
@@ -233,8 +245,11 @@ def deploy(args,root,info):
              requests[0].read_text().split()[:2]==[info['environment']+':'+route,requests[0].stem],
              'REQUEST_MISMATCH')
         return dict(plan,status='WAIT_PERMIT',request=str(requests[0]))
+    need(b'PHYSICAL_RELAY_FAILED' not in r.stderr,'PHYSICAL_RELAY_FAILED')
     need(r.returncode==0,'DEPLOY_FAILED_CHECK_ORIGINAL_DIRECTORY')
-    return dict(check_instance(info,(dest/'instance.id').read_text().strip()),status='deployed',directory=str(dest))
+    result=check_instance(info,(dest/'instance.id').read_text().strip())
+    need(result['transport']==plan['transport'],'TRANSPORT_MISMATCH')
+    return dict(result,status='deployed',directory=str(dest))
 
 def project(args,info):
     row,_=inspect(info,args.instance)
@@ -273,7 +288,7 @@ def run(args):
                     python=sys.version.split()[0],tools={n:bool(shutil.which(n)) for n in ['docker','openssl','ssh','swiftc','pwsh']})
     root,info=package(args.client)
     if args.cmd=='doctor':
-        return dict(status='verified_files',environment=info['environment'],demo=info['demo'],routes=sorted(info['routes']),
+        return dict(status='verified_files',transport=transport(root),environment=info['environment'],demo=info['demo'],routes=sorted(info['routes']),
                     mac=(root/'CageDesk.app').is_dir(),windows=(root/'CageProjects-Windows.zip').is_file())
     if args.cmd=='deploy':return deploy(args,root,info)
     if args.cmd=='client':

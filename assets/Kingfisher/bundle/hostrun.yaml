@@ -1,6 +1,5 @@
 services:
   net:
-    extra_hosts: ["host.docker.internal:host-gateway"]
     environment:
       GC_HOSTRUN: "1"
   desktop:

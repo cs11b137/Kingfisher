@@ -1,8 +1,15 @@
-# Kingfisher Kit 0.7.0
+# Kingfisher Kit 0.8.0
 
 需要 Python 3.11+。公开用户版仅含本地工具，部署前另需管理员提供完整 client 目录。PRIVATE 是管理员本机专用构建包，不要转发。保留原始 LICENSE 与 LICENSE-NO-AI-TRAINING。检查来自可信来源的 SHA256SUMS，再解压所需 ZIP。建议只选一种集成方式，同名插件与独立技能不要重复安装。
 
 空机安装需要 x86_64、Python 3.10+ 和 systemd 249+。管理端构建需支持 X25519 的 OpenSSL 3+。新机只部署住宅主备时，先读发行目录的 [P5 操作说明](P5.md)。管理机安装 private 下的 Builder 插件或用其 install.py 复制完整技能。新 VPS 仅需 server/Kingfisher-Resident.pyz。公开版不包含服务器管理能力。未授权触发 Claude 服务时不要运行 Claude 命令、启动器或实际部署桌面。
+
+## 新实例的网络路径
+
+1. 仅添加插件或复制技能时不启动服务。使用 0.8.0 Builder 新建环境包，运行 `kingfisher doctor --client CLIENT` 确认 `transport` 为 `physical-relay`。旧包显示 `legacy-host-route`，不会自动迁移。
+2. 获批续装时自动为当前用户注册每实例独立的转发服务。Mac 使用 LaunchAgent，Windows 使用登录计划任务。目标机需要 Python 3.11+，Windows 需带 pythonw.exe 和计划任务权限。请保留稳定的解释器路径。
+3. 网关先加密再经本机回环转发，连接只允许发往本实例的服务器和端口。服务绑定当前物理 IPv4 接口，网络切换后重新选择，原连接可能重连。不会修改系统路由和代理规则。强制 VPN、网络过滤或无法访问宿主机回环的 Docker 后端可能阻断服务。Windows 尚需原生实测。
+4. 若启动未通过，请在原目录检查网络和授权。Stop 停止本实例，移除该登录任务和转发凭据，保留数据与 SSH 授权。disconnect 还会清理本实例的 hostrun 公钥。切勿发送 instance.relay 文件。
 
 ## 1. 命令行或独立技能
 

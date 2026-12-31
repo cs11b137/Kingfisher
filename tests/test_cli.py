@@ -102,6 +102,7 @@ class Commands(unittest.TestCase):
         result=self.command('deploy','--directory',directory,'--route','vps')
         self.assertFalse(directory.exists())
         self.assertTrue(result['demo'])
+        self.assertEqual(result['transport'],'physical-relay')
         self.assertEqual(result['status'],'plan')
         self.assertEqual(self.command('deploy','--directory',directory,code=2)['error'],'ROUTE_REQUIRED')
         self.assertFalse(directory.exists())
@@ -160,6 +161,13 @@ class Commands(unittest.TestCase):
             item,_=cli.inspect(self.spec,key)
             self.assertEqual(item['port'],32600)
             self.assertNotIn('sensitive',str(item))
+            self.assertEqual(item['transport'],'legacy-host-route')
+            trio[0]['Config']['Labels']['io.kingfisher.transport']='physical-relay'
+            mount=dict(Destination='/run/kingfisher-relay',Type='bind',RW=False)
+            trio[0]['Mounts']=[mount]
+            self.assertEqual(cli.inspect(self.spec,key)[0]['transport'],'physical-relay')
+            trio[2]['Mounts']=[mount]
+            with self.assertRaisesRegex(cli.Failure,'RELAY_MOUNT_INVALID'):cli.inspect(self.spec,key)
             trio[1]['Config']['Labels']['io.goldcage.environment']='c'*32
             with self.assertRaisesRegex(cli.Failure,'PROFILE_MISMATCH'):cli.inspect(self.spec,key)
 

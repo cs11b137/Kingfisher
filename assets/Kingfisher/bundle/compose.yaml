@@ -13,6 +13,7 @@ services:
       GC_ROUTE: "${GC_ROUTE:-unset}"
       GC_PREFIX: "${GC_PREFIX:-10.64.0}"
       GC_MAC: "${GC_MAC:-02:00:00:00:01}"
+    extra_hosts: ["host.docker.internal:host-gateway"]
     image: ghcr.io/sagernet/sing-box@sha256:bdb4ba8d3e1c1bd045600a68e9c87b2fb1e542b97685f7dfe477dabf3934cd01
     networks:
       default:
@@ -31,6 +32,12 @@ services:
     devices: ["/dev/net/tun:/dev/net/tun"]
     volumes:
       - identity:/identity:ro
+      - type: bind
+        source: ../instance.relay
+        target: /run/kingfisher-relay
+        read_only: true
+        bind:
+          create_host_path: false
       - ./gateway.sh:/kit/gateway.sh:ro
       - ./template-vps.json:/kit/template-vps.json:ro
       - ./template.json:/kit/template.json:ro

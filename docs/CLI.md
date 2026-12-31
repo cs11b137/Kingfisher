@@ -22,6 +22,13 @@ CLIENT 指来自同一构建的完整 client 目录，包含 GoldCage.json、SHA
 4. client 默认只预览，追加 --apply 仅复制到新路径。Mac 打开同环境 CageDesk，按 ⌘N 选择已核实的实例，⇧⌘P 管理项目。Windows 解压后运行 Projects.cmd。客户端复制不会打开应用或导入登录凭据。
 5. `kingfisher project list --client CLIENT --instance ID` 查看保存记录。改为 add 或 remove 并指定 --path PATH 可预览，--apply 才执行。仅在明确指定读写时用 add --write。挂载操作会核对已保存映射并同步 hostrun 路径，退出客户端不会自动撤销。
 
+## 物理网卡转发
+
+1. 查看 `doctor --client CLIENT` 和部署预览的 `transport`。0.8.0 新构建为 `physical-relay`，旧部署包为 `legacy-host-route`。单独更新工具不会改变既有线路。仅在获批并实际部署后注册当前用户的登录任务。
+2. net 通过宿主机回环的实例认证连接转发加密流量。Mac 使用 IP_BOUND_IF，Windows 使用 IP_UNICAST_IF 和源地址绑定。仅允许指定 IPv4 和 TCP 端口。服务轮询物理默认网卡、地址和网关，变化时关闭旧连接。未检测到物理出口、认证失败或服务停止时不提供其他路径。强制 VPN 可能有更高优先级。
+3. `verify` 检查新实例的只读挂载和标签。`verify --probe` 主动核对双源出口。镜像拉取、hostrun 及其他宿主机应用仍使用原网络。请勿删除已有桌面的代理排除项。
+4. 出现 `PHYSICAL_RELAY_FAILED` 时，核对 Python 3.11+、本机当前用户登录任务、物理 IPv4 默认网关、专线入口和 Docker 到宿主机回环的连通性。不要放开 LAN 监听或停用组织安全策略。用原目录的 Stop 清理本实例转发服务，重新 Start 会重建。不要复制或公开 instance.relay。
+
 ## 仅限私有完整版
 
 1. `kingfisher build --demo --output NEW_DIR` 本地构建演示树。加 --mac 编译 Mac 应用。演示参数不可部署，构建不安装服务器、不连接网络。真实参数及系统依赖见完整版 docs/P3.md。

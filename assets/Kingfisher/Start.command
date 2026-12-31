@@ -72,9 +72,10 @@ export GC_NAME="desk-$id"
 files=(-f bundle/compose.yaml)
 if [ "$(uname)" = Darwin ]; then source bundle/mac.sh; fi
 dc(){ docker compose --env-file bundle/empty.env -p "gch-$id" "${files[@]}" "$@"; }
+relay(){ python3 -IB bundle/relay.py "$1"; }
 case "$mode" in
- stop) dc stop; exit 0 ;;
- disconnect) dc stop; if [ "$(uname)" = Darwin ]; then mac_remove; fi; exit 0 ;;
+ stop) dc stop; relay stop; exit 0 ;;
+ disconnect) dc stop; relay stop; if [ "$(uname)" = Darwin ]; then mac_remove; fi; exit 0 ;;
  start|agent|test|prepare) ;;
  *) exit 2 ;;
 esac
@@ -106,6 +107,7 @@ fi
 if [ "$(uname)" = Darwin ]; then
   mac_prepare "$mode"
 fi
+relay start
 dc up -d --wait --wait-timeout 60 net lan
 bridge=$(docker network inspect --format '{{.Internal}} {{.EnableIPv6}} {{.Options}}' "gch-${id}_private")
 [[ $bridge = "true false "* && $bridge = *"com.docker.network.bridge.gateway_mode_ipv4:isolated"* ]] || { echo '未确认隔离网桥，停止启动桌面。'; exit 2; }

@@ -18,3 +18,7 @@ make package
 1. `make check` 对照源码清单检查 Git 暂存区和工作树，再执行回归与模拟故障切换。
 2. `make package` 包含上述检查，默认输出到仓库旁的全新版本目录。自定义目录用 `make package OUT="/path/to/new-directory"`。六项摘要、三种独立安装、插件标识和服务器包一致性均须通过。
 3. 只改仓库入口时，复核发行物摘要没有变化。发布新版本时以 scripts/kingfisher.py 的 VERSION 为准，同步安装文档和 CHANGELOG.md。GitHub Actions 仅做离线验证，不部署或上传产物。
+
+## 可选的 Mac 隔离验收
+
+在本地 OrbStack 上执行 `python3 -IB scripts/test_relay_lab.py`。需要已缓存的固定 sing-box 镜像和 OpenSSL。测试创建随机项目，限用本机回环模拟两套远端和 TLS 目标，运行真实 net 和 lan。验证认证、VLESS REALITY、断路、恢复和密钥拒绝后按项目清理。不会启动 desktop 或登录任务。此项独立于 make check，不能代替物理外网、真实 VPN 或 Windows 测试。

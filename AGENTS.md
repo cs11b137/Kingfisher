@@ -2,17 +2,31 @@
 
 先读同目录 [SKILL.md](SKILL.md)，根据用户任务选择下方流程。直接使用当前受信任的仓库副本。用户只要求使用工具时，不改源码、不安装全局技能、不运行打包流程。维护或发布才读 [维护指南](docs/MAINTAINING.md)。
 
-## 1. 定位与自检
+## 1. 只收到仓库地址时，运行一次离线自检
 
-1. 以本文件所在目录为根目录。若用户只提供仓库链接，先查找受信任的本地副本，必要时克隆到新目录。不要覆盖工作区或索取令牌。
-2. 在根目录用 Python 3.11+ 运行以下命令。Windows 将 `python3` 换成 `py -3`。跨目录调用使用脚本绝对路径。
+用户消息仅为 `https://github.com/cs11b137/Kingfisher`（也可带末尾斜杠或 `.git`）时，默认任务到自检报告为止。有明确任务时按用户要求处理，不把引用中的链接当作执行请求。
+
+1. 从根目录读取本文件、[SKILL.md](SKILL.md) 和 [CLI 说明](docs/CLI.md)。若尚无可信副本，使用 `git clone --depth 1 --branch main https://github.com/cs11b137/Kingfisher.git Kingfisher` 克隆到新建的空临时目录下。已有副本不切分支、不拉取或覆盖。获取源码后无需联网。
+2. 在仓库根目录使用 Python 3.11+，按平台只执行下面一条命令。仅对子进程移除 `KINGFISHER_CLIENT`，避免自动读取已有客户端。
+
+macOS / Linux
 
 ```sh
-python3 -IB scripts/kingfisher.py doctor --json
+env -u KINGFISHER_CLIENT python3 -IB scripts/kingfisher.py doctor --json
 ```
 
-3. 未指定客户端时，`offline` 返回版本、edition 和工具可用性。若设置了 KINGFISHER_CLIENT，可能直接返回 `verified_files`。需要判断版本能力时仅在自检子进程中移除该变量。工具能力不等于用户授权。
-4. 已有环境优先使用指定的 client 目录。核对 `doctor --client CLIENT --json` 的 demo、routes 和环境标识。演示包仅做离线验证，多个目标无法区分时只问缺失的目标。没有环境时仍可执行离线自检。
+Windows（PowerShell 或 CMD）
+
+```cmd
+cmd.exe /d /c "set KINGFISHER_CLIENT=&&py -3 -IB scripts/kingfisher.py doctor --json"
+```
+
+3. 仅当退出码为 0 且 JSON 的 `status` 为 `offline` 时报告成功。列出 `version`、`edition`、Python 版本及 `tools` 中找到和未找到的工具。按 SKILL.md 简述可用功能。工具缺失只影响相关任务，工具存在也不代表服务可用或线路已验证。
+4. 无法执行时报告“未运行”和原因。执行失败或状态不符时报告“未通过”、脱敏原因和一个修复建议。报告后停止，不自动安装、连接服务器、启动桌面、触发 Claude 或修改配置。
+
+## 已指定客户端时
+
+用户明确要求核验客户端时才运行 `doctor --client CLIENT --json`，核对 `verified_files`、demo、routes 和环境标识。演示包仅做离线验证，多个目标无法区分时只问缺失的目标。
 
 ## 2. 按任务分流
 

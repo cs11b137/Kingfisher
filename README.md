@@ -8,7 +8,7 @@
 
 ## 首次交给 Agent
 
-> 使用私有仓库 https://github.com/cs11b137/Kingfisher 的 main 分支。先读根目录 AGENTS.md 和 SKILL.md，再做离线自检。报告当前能力、缺失依赖和可执行的下一步。不要连接 VPS、启动桌面、触发 Claude 或修改已有环境。
+> 使用公开仓库 https://github.com/cs11b137/Kingfisher 的 main 分支。先读根目录 AGENTS.md 和 SKILL.md，再做离线自检。报告当前能力、缺失依赖和可执行的下一步。不要连接 VPS、启动桌面、触发 Claude 或修改已有环境。
 
 ## 常用任务
 

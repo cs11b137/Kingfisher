@@ -4,7 +4,7 @@
 2. 仓库入口为 AGENTS.md、CLAUDE.md 与 .agents/skills/kingfisher/SKILL.md。安装版以根目录 SKILL.md 为准。修改统一技能时同步核对 agents/openai.yaml、docs/CLI.md 与插件元数据。环境专用部署技能模板在 assets/kingfisher-deploy。
 3. scripts/package_kit.py 区分客户端与私有构建文件。部署文件清单、可执行文件清单和服务模板清单位于 assets。新增仓库专用文件时更新 scripts/check_source.py 的清单。保留上游署名和兼容标识。
 4. 使用仓库外新目录输出。按路径暂存，运行 make check 和 make package。自动测试只用合成数据，杜绝远程写入、生产故障注入、实际桌面启动和 Claude 连接。
-5. 提交前审阅暂存差异与文件名。真实部署、发布或推送必须有明确授权。推送前复核远端为预期私有仓，推送后对比提交。禁止强推或覆盖已有环境。
+5. 提交前审阅暂存差异与文件名。真实部署、发布或推送必须有明确授权。推送前确认远端为公开仓库 cs11b137/Kingfisher，并检查所有待推送提交是否含有敏感数据，推送后对比提交。禁止强推或覆盖已有环境。
 
 ## 离线验收与打包
 
